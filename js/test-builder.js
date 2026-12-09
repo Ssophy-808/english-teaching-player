@@ -287,8 +287,17 @@
       const data = curriculum(unit);
       const words = data.vocabulary || [];
       const sentences = (data.mainSentences || []).filter(Boolean);
+      const reorderBank = window.UNIT_PACKS?.[book.id + "/" + unit.id]?.reorderSentences || [];
+      for (const sentence of new Set([...sentences, ...reorderBank])) {
+        if (!window.WorksheetData.fitsReorder(sentence, book.id)) continue;
+        result.reorder.push(tagged(unit, unitIndex, { type: "reorder", label: "句子重組", prompt: `Put in order: ${window.WorksheetData.scramble(sentence, book.id)}`, answer: sentence, lines: 2, difficulty: 2 }));
+      }
       const pairedAnswerIndexes = new Set();
       const pack = window.UNIT_PACKS?.[`${book.id}/${unit.id}`];
+      if(pack?.modalBe) for (const line of pack.workshopSentences) {
+        const exercise=grammarChoice(line);
+        if(exercise) result.choice.push(tagged(unit,unitIndex,{type:"choice",label:"文法選擇題",...exercise,lines:0}));
+      }
       const reading = pack?.reading;
       const pictureGroup = (asset) => pack?.useWorksheetPictureQuestions && asset?.word
         ? `${book.id}/${unit.id}/${asset.word}`
@@ -335,10 +344,10 @@
         result["vocab-image"].push(tagged(unit, unitIndex, { type: "vocab-image", label: "看圖寫單字", prompt: "Look and write the word.", answer: word.word, asset: word, pictureGroup: pictureGroup(word), lines: 1, difficulty: 1 }));
       });
       if (pack?.useWorksheetPictureQuestions) {
-        unit.lessons?.flatMap((lesson) => lesson.worksheet?.pages || [])
+        const pictureItems = pack.customPictureQuestions?.() ?? unit.lessons?.flatMap((lesson) => lesson.worksheet?.pages || [])
           .filter((page) => page.type === "template_picture_answer")
-          .flatMap((page) => page.items)
-          .filter((item) => item.asset?.image || item.asset?.sprite?.src)
+          .flatMap((page) => page.items) ?? [];
+        pictureItems.filter((item) => item.asset?.image || item.asset?.sprite?.src)
           .forEach((item) => {
             const shared = { type: "image-sentence", asset: item.asset, pictureGroup: pictureGroup(item.asset), lines: 2, difficulty: 2 };
             result["image-sentence"].push(tagged(unit, unitIndex, { ...shared, label: "看圖回答", prompt: item.prompt, answer: item.expectedAnswer }));
@@ -365,13 +374,11 @@
           }
         }
         const word = vocabularyAsset(words, sentence);
-        const grammar = grammarChoice(sentence);
+        const grammar = pack?.modalBe && /^(?:Yes|No),/i.test(sentence) ? null : grammarChoice(sentence);
         if (grammar) result.choice.push(tagged(unit, unitIndex, { type: "choice", label: "文法選擇題", ...grammar, lines: 0 }));
         const completeChoice = sentenceChoice(sentence);
         if (completeChoice) result["sentence-choice"].push(tagged(unit, unitIndex, { type: "sentence-choice", label: "選出正確句", ...completeChoice, lines: 0 }));
         wrongVariants(sentence).slice(0, 2).forEach((wrong) => result.error.push(tagged(unit, unitIndex, { type: "error", label: "改錯題", prompt: `Find the mistake and rewrite the whole sentence: ${wrong}`, answer: sentence, lines: 2, difficulty: 2 })));
-        const ordered = sentence.replace(/([?.!,])/g, " $1").split(/\s+/).filter(Boolean);
-        result.reorder.push(tagged(unit, unitIndex, { type: "reorder", label: "句子重組", prompt: `Put in order: ${shuffle(ordered).join(" / ")}`, answer: sentence, lines: 2, difficulty: 2 }));
         const transformed = negativeOrQuestion(sentence);
         if (transformed) result.transform.push(tagged(unit, unitIndex, { type: "transform", label: "句型轉換", ...transformed, lines: 2, difficulty: 3 }));
       });
@@ -403,12 +410,17 @@
         if (question.pictureGroup) {
           usage.set(`p:${question.pictureGroup}`, (usage.get(`p:${question.pictureGroup}`) || 0) + 1);
           usage.set(`k:${question.label}`, (usage.get(`k:${question.label}`) || 0) + 1);
+          if (question.asset?.objectWord) {
+            const object = `o:${question.asset.objectWord}`;
+            usage.set(object, (usage.get(object) || 0) + 1);
+          }
         }
       });
       remaining.sort((a, b) => {
         const score = (q) => (usage.get(`a:${normalized(q.answer)}`) || 0) * 6
           + (usage.get(`u:${q.unitLabel}`) || 0)
-          + (q.pictureGroup ? (usage.get(`p:${q.pictureGroup}`) || 0) * 12 + (usage.get(`k:${q.label}`) || 0) : 0);
+          + (q.pictureGroup ? (usage.get(`p:${q.pictureGroup}`) || 0) * 12 + (usage.get(`k:${q.label}`) || 0)
+            + (usage.get(`o:${q.asset?.objectWord}`) || 0) * 2 : 0);
         return score(a) - score(b);
       });
       picked.push(remaining.shift());

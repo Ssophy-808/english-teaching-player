@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="900" viewBox="0 0 1000 900">
+  <defs>
+    <g id="book"><rect x="24" y="16" width="53" height="69" rx="4"/><path d="M32 16v69m0-10h45" fill="none"/><path d="M38 78h33" stroke="#fff"/></g>
+    <g id="pen"><path d="M24 67l39-44 12 11-39 44-15 4z"/><path d="M57 30l12 11M25 67l11 11m31-57 8-8 12 11-8 9"/></g>
+    <g id="pencil"><path d="M21 64l49-48 14 14-49 48-17 5z"/><path d="M21 64l14 14-17 5z" fill="#f1d3aa"/><path d="M63 23l14 14"/></g>
+    <g id="ruler"><path d="M13 64l59-48 15 19-59 48z"/><path d="M24 56l6 8m3-16 6 8m3-16 6 8m3-16 6 8m3-16 6 8m3-16 6 8" fill="none"/></g>
+    <g id="eraser"><path d="M14 56 38 29q5-5 11-2l32 19q7 4 3 10L61 79q-5 4-12 1L17 63q-5-3-3-7z"/><path d="M14 59v8l38 21 32-29v-6" fill="none"/></g>
+    <g id="case"><rect x="11" y="31" width="78" height="42" rx="12"/><path d="M13 45h74m-10 1v9" fill="none"/></g>
+    <g id="bag"><path d="M41 25v-6q9-12 18 0v6m-29 3q20-12 40 0l11 19v34H19V47z"/><rect x="31" y="52" width="38" height="24" rx="5"/><path d="M31 57h38" fill="none"/></g>
+    <g id="desk"><path d="M17 32h66v12H17zm5 12h56v20H22zm3 20v20m50-20v20"/><path d="M43 55h14" fill="none"/></g>
+    <g id="chair"><path d="M28 20h44v32H28zm0 35h44v12H28zm2 12v15m40-15v15"/></g>
+  </defs>
+  <g stroke="#29293a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#book" x="0" y="0" fill="#e64646"/>
+    <use href="#book" x="100" y="0" fill="#ffd23f"/>
+    <use href="#book" x="200" y="0" fill="#5cc357"/>
+    <use href="#book" x="300" y="0" fill="#4e9df0"/>
+    <use href="#book" x="400" y="0" fill="#f777b5"/>
+    <use href="#book" x="500" y="0" fill="#29292d"/>
+    <use href="#book" x="600" y="0" fill="#ffffff"/>
+    <use href="#book" x="700" y="0" fill="#9f6537"/>
+    <use href="#book" x="800" y="0" fill="#fd9946"/>
+    <use href="#book" x="900" y="0" fill="#ac75dd"/>
+    <use href="#pen" x="0" y="100" fill="#e64646"/>
+    <use href="#pen" x="100" y="100" fill="#ffd23f"/>
+    <use href="#pen" x="200" y="100" fill="#5cc357"/>
+    <use href="#pen" x="300" y="100" fill="#4e9df0"/>
+    <use href="#pen" x="400" y="100" fill="#f777b5"/>
+    <use href="#pen" x="500" y="100" fill="#29292d"/>
+    <use href="#pen" x="600" y="100" fill="#ffffff"/>
+    <use href="#pen" x="700" y="100" fill="#9f6537"/>
+    <use href="#pen" x="800" y="100" fill="#fd9946"/>
+    <use href="#pen" x="900" y="100" fill="#ac75dd"/>
+    <use href="#pencil" x="0" y="200" fill="#e64646"/>
+    <use href="#pencil" x="100" y="200" fill="#ffd23f"/>
+    <use href="#pencil" x="200" y="200" fill="#5cc357"/>
+    <use href="#pencil" x="300" y="200" fill="#4e9df0"/>
+    <use href="#pencil" x="400" y="200" fill="#f777b5"/>
+    <use href="#pencil" x="500" y="200" fill="#29292d"/>
+    <use href="#pencil" x="600" y="200" fill="#ffffff"/>
+    <use href="#pencil" x="700" y="200" fill="#9f6537"/>
+    <use href="#pencil" x="800" y="200" fill="#fd9946"/>
+    <use href="#pencil" x="900" y="200" fill="#ac75dd"/>
+    <use href="#ruler" x="0" y="300" fill="#e64646"/>
+    <use href="#ruler" x="100" y="300" fill="#ffd23f"/>
+    <use href="#ruler" x="200" y="300" fill="#5cc357"/>
+    <use href="#ruler" x="300" y="300" fill="#4e9df0"/>
+    <use href="#ruler" x="400" y="300" fill="#f777b5"/>
+    <use href="#ruler" x="500" y="300" fill="#29292d"/>
+    <use href="#ruler" x="600" y="300" fill="#ffffff"/>
+    <use href="#ruler" x="700" y="300" fill="#9f6537"/>
+    <use href="#ruler" x="800" y="300" fill="#fd9946"/>
+    <use href="#ruler" x="900" y="300" fill="#ac75dd"/>
+    <use href="#eraser" x="0" y="400" fill="#e64646"/>
+    <use href="#eraser" x="100" y="400" fill="#ffd23f"/>
+    <use href="#eraser" x="200" y="400" fill="#5cc357"/>
+    <use href="#eraser" x="300" y="400" fill="#4e9df0"/>
+    <use href="#eraser" x="400" y="400" fill="#f777b5"/>
+    <use href="#eraser" x="500" y="400" fill="#29292d"/>
+    <use href="#eraser" x="600" y="400" fill="#ffffff"/>
+    <use href="#eraser" x="700" y="400" fill="#9f6537"/>
+    <use href="#eraser" x="800" y="400" fill="#fd9946"/>
+    <use href="#eraser" x="900" y="400" fill="#ac75dd"/>
+    <use href="#case" x="0" y="500" fill="#e64646"/>
+    <use href="#case" x="100" y="500" fill="#ffd23f"/>
+    <use href="#case" x="200" y="500" fill="#5cc357"/>
+    <use href="#case" x="300" y="500" fill="#4e9df0"/>
+    <use href="#case" x="400" y="500" fill="#f777b5"/>
+    <use href="#case" x="500" y="500" fill="#29292d"/>
+    <use href="#case" x="600" y="500" fill="#ffffff"/>
+    <use href="#case" x="700" y="500" fill="#9f6537"/>
+    <use href="#case" x="800" y="500" fill="#fd9946"/>
+    <use href="#case" x="900" y="500" fill="#ac75dd"/>
+    <use href="#bag" x="0" y="600" fill="#e64646"/>
+    <use href="#bag" x="100" y="600" fill="#ffd23f"/>
+    <use href="#bag" x="200" y="600" fill="#5cc357"/>
+    <use href="#bag" x="300" y="600" fill="#4e9df0"/>
+    <use href="#bag" x="400" y="600" fill="#f777b5"/>
+    <use href="#bag" x="500" y="600" fill="#29292d"/>
+    <use href="#bag" x="600" y="600" fill="#ffffff"/>
+    <use href="#bag" x="700" y="600" fill="#9f6537"/>
+    <use href="#bag" x="800" y="600" fill="#fd9946"/>
+    <use href="#bag" x="900" y="600" fill="#ac75dd"/>
+    <use href="#desk" x="0" y="700" fill="#e64646"/>
+    <use href="#desk" x="100" y="700" fill="#ffd23f"/>
+    <use href="#desk" x="200" y="700" fill="#5cc357"/>
+    <use href="#desk" x="300" y="700" fill="#4e9df0"/>
+    <use href="#desk" x="400" y="700" fill="#f777b5"/>
+    <use href="#desk" x="500" y="700" fill="#29292d"/>
+    <use href="#desk" x="600" y="700" fill="#ffffff"/>
+    <use href="#desk" x="700" y="700" fill="#9f6537"/>
+    <use href="#desk" x="800" y="700" fill="#fd9946"/>
+    <use href="#desk" x="900" y="700" fill="#ac75dd"/>
+    <use href="#chair" x="0" y="800" fill="#e64646"/>
+    <use href="#chair" x="100" y="800" fill="#ffd23f"/>
+    <use href="#chair" x="200" y="800" fill="#5cc357"/>
+    <use href="#chair" x="300" y="800" fill="#4e9df0"/>
+    <use href="#chair" x="400" y="800" fill="#f777b5"/>
+    <use href="#chair" x="500" y="800" fill="#29292d"/>
+    <use href="#chair" x="600" y="800" fill="#ffffff"/>
+    <use href="#chair" x="700" y="800" fill="#9f6537"/>
+    <use href="#chair" x="800" y="800" fill="#fd9946"/>
+    <use href="#chair" x="900" y="800" fill="#ac75dd"/>
+  </g>
+</svg>

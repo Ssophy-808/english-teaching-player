@@ -20,7 +20,7 @@
     if (!Array.isArray(lesson?.worksheet?.pages)) return [];
     return lesson.worksheet.pages.map((page, pageIndex) => {
       const order = orders[`page-${pageIndex}`] || page.items.map((_, index) => index);
-      return { ...page, items: order.map((index) => page.items[index]).filter(Boolean) };
+      return { ...page, sheetIndex: pageIndex, items: order.map((index) => page.items[index]).filter(Boolean) };
     });
   }
 
@@ -185,6 +185,7 @@
   shuffleButton.addEventListener("click", () => {
     if (Array.isArray(lesson?.worksheet?.pages)) {
       lesson.worksheet.pages.forEach((page, pageIndex) => {
+        if (page.fixedOrder) return;
         orders[`page-${pageIndex}`] = shuffle(Array.from({ length: page.items.length }, (_, index) => index));
       });
       render();

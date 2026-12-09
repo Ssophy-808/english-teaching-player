@@ -105,6 +105,45 @@
     return String(text || "").trim().match(/^.*?[.!?](?=\s|$)/)?.[0] || String(text || "").trim();
   }
 
+  function fitsReorder(sentence, bookId) {
+    const count = (String(sentence).match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).length;
+    return count >= 6 && count <= (BOOK_PROFILES[bookId]?.sentenceWords || 15)
+      && /^[^.!?]+[.!?]$/.test(sentence) && !/[_/…]/.test(sentence);
+  }
+
+  function enforceReorderLength(pages, unit, bookId) {
+    const pool = [...(window.UNIT_PACKS?.[bookId + "/" + unit.id]?.reorderSentences || []), ...sentencePool(unit)];
+    for (const page of pages) {
+      const standalone = ["unscramble", "template_answer_order", "template_question_order"].includes(page.type);
+      const used = new Set(page.items.map(item => item.expectedAnswer).filter(s => fitsReorder(s, bookId)));
+      page.items = page.items.flatMap(item => {
+        const prefix = item.prompt?.match(/^Put (?:the (?:answer|question) )?in order:\s*/i)?.[0] || "";
+        if (!standalone && !prefix || fitsReorder(item.expectedAnswer, bookId)) return [item];
+        const question = /\?$/.test(item.expectedAnswer);
+        const eligible = pool.filter(s => fitsReorder(s, bookId) && s.endsWith("?") === question && !used.has(s));
+        const word = worksheetWord(item.asset || {}).toLowerCase();
+        let candidate = (word && eligible.find(s => s.toLowerCase().includes(word))) || eligible[0];
+        let direction = prefix;
+        if (!candidate && question && !pool.some(s => fitsReorder(s, bookId) && s.endsWith("?"))) {
+          candidate = pool.find(s => fitsReorder(s, bookId) && !used.has(s));
+          if (prefix) direction = "Put the sentence in order: ";
+          else {
+            page.title = "Build the Sentence";
+            page.instruction = "Put the words in order. Write the complete sentence.";
+          }
+        }
+        if (!candidate) return [];
+        used.add(candidate);
+        const asset = word && candidate.toLowerCase().includes(word) ? item.asset
+          : vocabularyItems(unit).find(a => {
+            const noun = worksheetWord(a).toLowerCase();
+            return noun && candidate.toLowerCase().includes(noun);
+          });
+        return [{ prompt: direction + scramble(candidate, bookId), expectedAnswer: candidate, asset }];
+      });
+    }
+  }
+
   function oneSentenceAnswer(text) {
     const value = String(text || "").trim();
     const marker = value.match(/^(Yes|No),/i)?.[1];
@@ -114,14 +153,15 @@
     return marker ? `${marker}, ${last.charAt(0).toLowerCase()}${last.slice(1)}` : last;
   }
 
-  function scramble(sentence, bookId = "book-6") {
+  function scramble(sentence, bookId = "book-6", orderedChunks = []) {
     const source = firstSentence(sentence);
     const punctuation = source.match(/[?.!]$/)?.[0] || "";
     const words = source.replace(/[?.!]$/, "").trim().split(/\s+/).filter(Boolean);
     const maxChunks = BOOK_PROFILES[bookId]?.scrambleChunks || BOOK_PROFILES["book-6"].scrambleChunks;
     const wordChunkLimit = Math.max(1, maxChunks - (punctuation ? 1 : 0));
-    const chunks = [];
-    for (let index = 0; index < words.length;) {
+    const chunks = orderedChunks.length && orderedChunks.length <= wordChunkLimit && orderedChunks.join(" ") === words.join(" ")
+      ? orderedChunks.slice() : [];
+    for (let index = chunks.length ? words.length : 0; index < words.length;) {
       const slotsLeft = Math.min(wordChunkLimit - chunks.length, words.length - index);
       const take = Math.ceil((words.length - index) / Math.max(1, slotsLeft));
       chunks.push(words.slice(index, index + take).join(" "));
@@ -199,7 +239,7 @@
 
   function buildPages(unit, day) {
     const vocabulary = vocabularyItems(unit);
-    return DAY_TYPES[day].map((type) => ({
+    const pages = DAY_TYPES[day].map((type) => ({
       type,
       title: TITLES[type],
       instruction: INSTRUCTIONS[type],
@@ -207,6 +247,8 @@
       sceneAssets: type === "big_picture" ? vocabulary.slice(0, 8) : [],
       items: makeItems(type, unit)
     }));
+    enforceReorderLength(pages, unit, unit.bookId);
+    return pages;
   }
 
   function book3Unit4Day1Pages() {
@@ -250,7 +292,11 @@
           { left: "What does he want?", right: "They want a computer.", asset: toys.rope, expectedAnswer: "What does he want? → He wants a jump rope." },
           { left: "What does she want?", right: "He wants a jump rope.", asset: toys.animal, expectedAnswer: "What does she want? → She wants a stuffed animal." },
           { left: "What do they want?", right: "Lumi wants an action figure.", asset: toys.computer, expectedAnswer: "What do they want? → They want a computer." },
-          { left: "What does Lumi want?", right: "She wants a stuffed animal.", asset: toys.figure, expectedAnswer: "What does Lumi want? → Lumi wants an action figure." }
+          { left: "What does Lumi want?", right: "She wants a stuffed animal.", asset: toys.figure, expectedAnswer: "What does Lumi want? → Lumi wants an action figure." },
+          { left: "Does your sister want a kite?", right: "Yes, she wants a kite.", asset: toys.kite, expectedAnswer: "Does your sister want a kite? → Yes, she wants a kite." },
+          { left: "Do your friends want puzzles?", right: "Yes, they want puzzles.", asset: toys.puzzle, expectedAnswer: "Do your friends want puzzles? → Yes, they want puzzles." },
+          { left: "Does your brother want a bicycle?", right: "Yes, he wants a bicycle.", asset: toys.bicycle, expectedAnswer: "Does your brother want a bicycle? → Yes, he wants a bicycle." },
+          { left: "Do you want a stuffed animal?", right: "Yes, I want a stuffed animal.", asset: toys.animal, expectedAnswer: "Do you want a stuffed animal? → Yes, I want a stuffed animal." }
         ]
       },
       {
@@ -260,6 +306,8 @@
         skill: "do / does · want / wants",
         items: [
           { prompt: "What does he want?", choices: ["He want a jump rope.", "He wants a jump rope.", "He wants jump rope."], asset: toys.rope, expectedAnswer: "He wants a jump rope." },
+          { prompt:"Does the boy want a kite?", choices:["Yes, he does.","Yes, he do.","Yes, he is."], asset:toys.kite, expectedAnswer:"Yes, he does." },
+          { prompt:"Do the girls want bicycles?", choices:["Yes, they want bicycles.","Yes, they wants bicycles.","Yes, they are want bicycles."], asset:toys.bicycle, expectedAnswer:"Yes, they want bicycles." },
           { prompt: "What does she want?", choices: ["She wants a stuffed animal.", "She want a stuffed animal.", "She wants an stuffed animal."], asset: toys.animal, expectedAnswer: "She wants a stuffed animal." },
           { prompt: "What do they want?", choices: ["They wants a computer.", "They want a computer.", "They want computer."], asset: toys.computer, expectedAnswer: "They want a computer." },
           { prompt: "What does Lumi want?", choices: ["Lumi want an action figure.", "Lumi wants a action figure.", "Lumi wants an action figure."], asset: toys.figure, expectedAnswer: "Lumi wants an action figure." },
@@ -312,7 +360,11 @@
           { left: "I want a puzzle.", right: "What does Lumi want?", asset: toys.puzzle, expectedAnswer: "What do you want? → I want a puzzle." },
           { left: "He wants a kite.", right: "What do they want?", asset: toys.kite, expectedAnswer: "What does he want? → He wants a kite." },
           { left: "Lumi wants a bicycle.", right: "What do you want?", asset: toys.bicycle, expectedAnswer: "What does Lumi want? → Lumi wants a bicycle." },
-          { left: "They want jump ropes.", right: "What does he want?", asset: toys.rope, expectedAnswer: "What do they want? → They want jump ropes." }
+          { left: "They want jump ropes.", right: "What does he want?", asset: toys.rope, expectedAnswer: "What do they want? → They want jump ropes." },
+          { left: "Yes, my sister wants a puzzle.", right: "Does your sister want a puzzle?", asset: toys.puzzle, expectedAnswer: "Does your sister want a puzzle? → Yes, my sister wants a puzzle." },
+          { left: "No, my friends want kites.", right: "Do your friends want bicycles?", asset: toys.kite, expectedAnswer: "Do your friends want bicycles? → No, my friends want kites." },
+          { left: "Yes, my brother wants a computer.", right: "Does your brother want a computer?", asset: toys.computer, expectedAnswer: "Does your brother want a computer? → Yes, my brother wants a computer." },
+          { left: "Yes, I want a jump rope.", right: "Do you want a jump rope?", asset: toys.rope, expectedAnswer: "Do you want a jump rope? → Yes, I want a jump rope." }
         ]
       },
       {
@@ -353,12 +405,16 @@
         { prompt: "Answer: The boys want action figures.", asset: toys.figure, expectedAnswer: "What do the boys want?" }
       ], true),
       {
-        type: "matching", title: "Match the Helpers", instruction: "Match each question beginning to the correct ending.", skill: "do / does agreement",
+        type: "matching", title: "Match the Helpers", instruction: "Use each toy picture. Match the question to its answer.", skill: "do / does agreement",
         items: [
-          { left: "What does Lumi", right: "want a skateboard?", asset: toys.animal, expectedAnswer: "What does Lumi want?" },
-          { left: "What do the boys", right: "want?", asset: toys.figure, expectedAnswer: "What do the boys want?" },
-          { left: "Does Ludi", right: "want a computer?", asset: toys.computer, expectedAnswer: "Does Ludi want a computer?" },
-          { left: "Do the girls", right: "want model cars?", asset: toys.car, expectedAnswer: "Do the girls want model cars?" }
+          { left: "What does your teacher want?", right: "My teacher wants a computer.", asset: toys.computer, expectedAnswer: "What does your teacher want? → My teacher wants a computer." },
+          { left: "Do the boys want kites?", right: "Yes, the boys want kites.", asset: toys.kite, expectedAnswer: "Do the boys want kites? → Yes, the boys want kites." },
+          { left: "Does Lumi want a model car?", right: "No, Lumi wants a bicycle.", asset: toys.bicycle, expectedAnswer: "Does Lumi want a model car? → No, Lumi wants a bicycle." },
+          { left: "What do your sisters want?", right: "My sisters want puzzles.", asset: toys.puzzle, expectedAnswer: "What do your sisters want? → My sisters want puzzles." },
+          { left: "Does your father want a skateboard?", right: "Yes, my father wants a skateboard.", asset: toys.skateboard, expectedAnswer: "Does your father want a skateboard? → Yes, my father wants a skateboard." },
+          { left: "Do the girls want computers?", right: "No, the girls want jump ropes.", asset: toys.rope, expectedAnswer: "Do the girls want computers? → No, the girls want jump ropes." },
+          { left: "What does your mother want?", right: "My mother wants a model car.", asset: toys.car, expectedAnswer: "What does your mother want? → My mother wants a model car." },
+          { left: "Does your friend want an action figure?", right: "Yes, my friend wants an action figure.", asset: toys.figure, expectedAnswer: "Does your friend want an action figure? → Yes, my friend wants an action figure." }
         ]
       },
       {
@@ -401,6 +457,12 @@
       {
         type: "matching", title: "Complete the Dialogue", instruction: "Match each new question to the best complete answer.", skill: "question and answer fluency",
         items: [
+          ...[
+            ["What does Ivy want today?", "Ivy wants a kite.", toys.kite],
+            ["Does Ben want a bicycle?", "Yes, Ben wants a bicycle.", toys.bicycle],
+            ["Do your brothers want puzzles?", "Yes, my brothers want puzzles.", toys.puzzle],
+            ["What does your friend want today?", "My friend wants a stuffed animal.", toys.animal]
+          ].map(([left,right,asset])=>({left,right,asset,expectedAnswer:left+" → "+right})),
           { left: "Does Lumi want a jump rope?", right: "They want two model cars.", asset: toys.rope, expectedAnswer: "Does Lumi want a jump rope? → Yes, she does." },
           { left: "What does Ludi want today?", right: "Yes, she does.", asset: toys.skateboard, expectedAnswer: "What does Ludi want today? → He wants a skateboard." },
           { left: "Do the twins want a computer?", right: "He wants a skateboard.", asset: toys.computer, expectedAnswer: "Do the twins want a computer? → No, they don't." },
@@ -410,6 +472,8 @@
       {
         type: "multiple_choice", title: "Final Grammar Check", instruction: "Circle the only correct question or answer.", skill: "cumulative do / does review",
         items: [
+          {prompt:"What do Ben and Ivy want?",choices:["They wants a puzzle.","They want a puzzle.","They are want a puzzle."],asset:toys.puzzle,expectedAnswer:"They want a puzzle."},
+          {prompt:"Does your sister want a bicycle?",choices:["Yes, she do.","Yes, she is.","Yes, she wants a bicycle."],asset:toys.bicycle,expectedAnswer:"Yes, she wants a bicycle."},
           { prompt: "Ask about Lumi and the computer.", choices: ["Does Lumi want a computer?", "Do Lumi wants a computer?", "What Lumi does want?"], asset: toys.computer, expectedAnswer: "Does Lumi want a computer?" },
           { prompt: "Ask what Ludi wants today.", choices: ["What do Ludi want today?", "What does Ludi want today?", "Does Ludi wants today?"], asset: toys.skateboard, expectedAnswer: "What does Ludi want today?" },
           { prompt: "Answer: The twins want model cars.", choices: ["What do the twins want?", "What does the twins want?", "Do the twins wants?"], asset: toys.car, expectedAnswer: "What do the twins want?" },
@@ -495,6 +559,7 @@
   }
 
   function grammarError(text) {
+    if (/\bcan(?:'t)?\b/i.test(text)) return text.replace(/\bcan(?:'t)?\b/i, m => m[0] === "C" ? "Is" : "is");
     const shortAnswer = text.match(/^(Yes|No),\s+(I|you|he|she|we|they)\s+(do|does|don't|doesn't)\.$/i);
     if (shortAnswer) {
       const [, yesNo, subject, helper] = shortAnswer;
@@ -521,6 +586,7 @@
   }
 
   function secondGrammarError(text) {
+    if (/\bcan(?:'t)?\b/i.test(text)) return text.replace(/\bcan(?:'t)?\b/i, m => m[0] === "C" ? "Are" : "are");
     if (/^Is there\b/i.test(text)) return text.replace(/^Is there\b/i, "Are there");
     if (/^What is it\b/i.test(text)) return text.replace(/^What is it\b/i, "What are it");
     if (/\bI am\b/i.test(text)) return text.replace(/\bI am\b/i, "I are");
@@ -591,6 +657,33 @@
         choices.splice(targetIndex, 0, correct);
         item.choices = choices;
       });
+    });
+  }
+
+  function fillReviewedChoicePages(bookId, unit, day, pages) {
+    const sourceUnits = unit.isReview ? unit.reviewSections || [] : [unit];
+    const reserve = sourceUnits.flatMap((source) =>
+      window.UNIT_PACKS?.[`${bookId}/${source.id}`]?.choicePractice || []);
+    if (!reserve.length) return;
+    const target = window.UNIT_PACKS?.[bookId + "/" + unit.id]?.pageTarget || 6;
+    pages.filter((page) => page.type === "multiple_choice" && page.items.length < target).forEach((page) => {
+      const offset = ((day - 1) * 2) % reserve.length;
+      const prompts = new Set(page.items.map((item) => item.prompt.trim().toLowerCase()));
+      const answers = new Set(page.items.map((item) => item.expectedAnswer.trim().toLowerCase()));
+      const originalCount = page.items.length;
+      for (const item of reserve.slice(offset).concat(reserve.slice(0, offset))) {
+        const prompt = item.prompt.toLowerCase();
+        const answer = item.expectedAnswer.toLowerCase();
+        if (prompts.has(prompt) || answers.has(answer)) continue;
+        page.items.push({ ...item, choices: [...item.choices] });
+        prompts.add(prompt);
+        answers.add(answer);
+        if (page.items.length === target) break;
+      }
+      if (page.items.length > originalCount) {
+        page.title = "Mixed Choice Practice";
+        page.instruction = "Read each item. Use the picture if shown. Circle the best answer.";
+      }
     });
   }
 
@@ -812,7 +905,8 @@
         { question: "What kind of hair does she have?", answer: `She has ${description}.` }
       ][hairSlot];
     }
-    if (key === "book-3/unit-7") return { question: `Do you like to play ${word}?`, answer: `Yes, I do. I like to play ${word}.` };
+    const sportsPack = window.UNIT_PACKS?.[key];
+    if (sportsPack?.sportsPair) return sportsPack.sportsPair(word, index, day);
     if (key === "book-3/unit-8") return /day$/i.test(word)
       ? { question: "What day is today?", answer: `It is ${word}.` }
       : { question: "What do you like to do on Sundays?", answer: `I like to ${word}.` };
@@ -836,7 +930,7 @@
       return {
         ...pair,
         answer: bookId === "book-1" ? oneSentenceAnswer(pair.answer) : pair.answer,
-        asset: pair.sprite ? { ...asset, image: "", sprite: pair.sprite } : asset,
+        asset: pair.sprite ? { ...asset, image: "", sprite: pair.sprite, ...(pair.objectWord ? { objectWord: pair.objectWord } : {}) } : asset,
         cue: `Answer: ${bookId === "book-1" ? oneSentenceAnswer(pair.answer) : pair.answer}`
       };
     });
@@ -1070,7 +1164,13 @@
     );
 
     if (day === 1) return [
-      locked("template_picture_answer", "Look and Answer", "Look at each picture. Write a complete answer.", pairsForDay.map((pair) => ({ prompt: pair.question, asset: pair.asset, expectedAnswer: pair.answer })), true),
+      locked("template_picture_answer", "Look and Answer", "Look at each picture. Write a complete answer.", pairsForDay.map((pair) => {
+        const sport = worksheetWord(pair.asset);
+        const subject = window.UNIT_PACKS?.[`${bookId}/${unit.id}`]?.dayOnePictureSubjects?.[sport];
+        return subject
+          ? { prompt: `What ${subject[0]} like to do?`, asset: pair.asset, expectedAnswer: `${subject[1]} to play ${sport}.` }
+          : { prompt: pair.question, asset: pair.asset, expectedAnswer: pair.answer };
+      }), true),
       page("matching", "Look and Match", "Draw a line from each question to the correct answer.", matchingItems),
       page("multiple_choice", "Choose the Answer", "Look at the picture. Circle the correct complete answer.", answerChoices),
       locked(
@@ -1465,6 +1565,10 @@
       "Circle the correct word in each sentence.",
       "am / is / are · identity and age",
       [
+        {prompt:"My father [ is / are ] a teacher.", expectedAnswer:"My father is a teacher."},
+        {prompt:"[ Am / Is ] she your sister?", expectedAnswer:"Is she your sister?"},
+        {prompt:"I [ am / is ] nine years old.", expectedAnswer:"I am nine years old."},
+        {prompt:"[ Is / Are ] you a student?", expectedAnswer:"Are you a student?"},
         { prompt: "I [ am / is / are ] Lumi.", expectedAnswer: "I am Lumi." },
         { prompt: "Lumi [ am / is / are ] a girl.", expectedAnswer: "Lumi is a girl." },
         { prompt: "Ludi [ am / is / are ] a boy.", expectedAnswer: "Ludi is a boy." },
@@ -1477,6 +1581,11 @@
       "Read the question. Circle the words that make the correct answer.",
       "It is · articles · school things",
       [
+        {prompt:"What is this?  [ It / He ] [ is / are ] [ a / an ] [ book / books ].", expectedAnswer:"It is a book.", asset:storyAsset(unit,"book")},
+        {prompt:"What is that?  [ It / He ] [ is / are ] [ a / an ] [ desk / desks ].", expectedAnswer:"It is a desk.", asset:storyAsset(unit,"desk")},
+        {prompt:"What is this?  [ It / He ] [ is / are ] [ a / an ] [ chair / chairs ].", expectedAnswer:"It is a chair.", asset:storyAsset(unit,"chair")},
+        {prompt:"What is that?  [ It / He ] [ is / are ] [ a / an ] [ ruler / rulers ].", expectedAnswer:"It is a ruler.", asset:storyAsset(unit,"ruler")},
+        {prompt:"What is this?  [ It / He ] [ is / are ] [ a / an ] [ pencil case / pencil cases ].", expectedAnswer:"It is a pencil case.", asset:storyAsset(unit,"pencil case")},
         {
           prompt: "What is it?  [ It / They ] [ is / are ] [ a / an ] [ pencil / pencils ].",
           asset: storyAsset(unit, "pencil"),
@@ -1501,6 +1610,11 @@
       "Look at the picture. Circle the words that make the correct answer.",
       "this / that · singular answers",
       [
+        {prompt:"What is this?  [ It / They ] [ is / are ] [ a / an ] [ dress / dresses ].", expectedAnswer:"It is a dress.", asset:storyAsset(unit,"dress")},
+        {prompt:"What is that?  [ It / They ] [ is / are ] [ a / an ] [ horse / horses ].", expectedAnswer:"It is a horse.", asset:storyAsset(unit,"horse")},
+        {prompt:"What is this?  [ It / They ] [ is / are ] [ a / an ] [ skirt / skirts ].", expectedAnswer:"It is a skirt.", asset:storyAsset(unit,"skirt")},
+        {prompt:"What is that?  [ It / They ] [ is / are ] [ a / an ] [ rabbit / rabbits ].", expectedAnswer:"It is a rabbit.", asset:storyAsset(unit,"rabbit")},
+        {prompt:"What is this?  [ It / They ] [ is / are ] [ a / an ] [ coat / coats ].", expectedAnswer:"It is a coat.", asset:storyAsset(unit,"coat")},
         {
           prompt: "What is this?  [ It / They ] [ is / are ] [ a / an ] [ hat / hats ].",
           asset: storyAsset(unit, "hat"),
@@ -1548,6 +1662,10 @@
       "Look at the picture. Circle the words that make the correct answer.",
       "these / those · can / can't",
       [
+        {prompt:"Are those pears?  [ Yes / No ], they [ are / is ] pears.", expectedAnswer:"Yes, they are pears.", asset:storyAsset(unit,"pear")},
+        {prompt:"Are these mangoes?  No, [ they / it ] are [ kiwis / kiwi ].", expectedAnswer:"No, they are kiwis.", asset:storyAsset(unit,"kiwi")},
+        {prompt:"What can you do?  [ I / My ] [ can / am ] swim.", expectedAnswer:"I can swim.", asset:storyAsset(unit,"swim")},
+        {prompt:"Can you sing?  Yes, [ I / my ] [ can / is ] sing.", expectedAnswer:"Yes, I can sing.", asset:storyAsset(unit,"sing")},
         {
           prompt: "What are these?  [ They / It ] [ are / is ] [ bananas / banana ].",
           asset: storyAsset(unit, "bananas"),
@@ -1571,27 +1689,34 @@
       ],
       true
     ),
-    "book-2:7–9": (unit) => reviewStoryPage(
-      "Read, Look, and Write",
-      "Read the short text. Answer each question with a complete sentence.",
-      "where · place words · like",
-      [
-        "Lumi is in the kitchen.",
-        "A tiger is in the garden.",
-        "Lumi likes tigers."
-      ],
-      [
-        { question: "Where is Lumi?", asset: storyAsset(unit, "kitchen"), expectedAnswer: "She is in the kitchen." },
-        { question: "Where is the tiger?", asset: storyAsset(unit, "tiger"), expectedAnswer: "It is in the garden." },
-        { question: "Does Lumi like tigers?", asset: storyAsset(unit, "tiger"), expectedAnswer: "Yes, she does." }
-      ]
-    ),
+    "book-2:7–9": (unit, day) => {
+      const [room, animal, other, place] = [
+        ["bedroom","tiger","zebra","under"],["living room","lion","monkey","behind"],
+        ["basement","goat","parrot","next to"],["dining room","bear","snake","in front of"]
+      ][(day-1)%4];
+      return reviewStoryPage("Read, Look, and Write","Read the short text. Answer each question.","where · place words",
+        [`Lumi and Ludi are in the ${room}.`,`Lumi's toy is a ${animal}.`,
+         `It is ${place} the table.`,`Ludi's toy ${other} is on the table.`],
+        [
+          ["Where are the children?",room,`They are in the ${room}.`],
+          ["What is Lumi's toy?",animal,`It is a ${animal}.`],
+          [`Where is the ${animal}?`,place,`It is ${place} the table.`],
+          ["What is on the table?",other,`The toy ${other} is on the table.`],
+          [`Is Ludi in the ${room}?`,room,"Yes, he is."],
+          [`Is the ${animal} on the table?`,animal,"No, it is not."],
+          ["What is Ludi's toy?",other,`It is a ${other}.`],
+          ["Are the toys in the garden?","garden",`No, they are in the ${room}.`]
+        ].map(([question,word,expectedAnswer])=>({question,asset:storyAsset(unit,word),expectedAnswer})));
+    },
     "book-3:1–3": (unit) => reviewSelectionPage(
       "grammar_circle",
       "Look and Circle",
       "Circle the correct grammar word or words.",
       "has / have · do / does",
       [
+        {prompt:"What [ do / does ] they want?", expectedAnswer:"What do they want?"},
+        {prompt:"My friends [ like / likes ] pizza.", expectedAnswer:"My friends like pizza."},
+        {prompt:"Ludi [ want / wants ] milk.", expectedAnswer:"Ludi wants milk."},
         { prompt: "Lumi [ have / has ] two hamsters.", expectedAnswer: "Lumi has two hamsters." },
         { prompt: "They [ have / has ] chicken nuggets.", expectedAnswer: "They have chicken nuggets." },
         { prompt: "He [ don't / doesn't ] like potato chips.", expectedAnswer: "He doesn't like potato chips." },
@@ -1612,23 +1737,24 @@
       ],
       true
     ),
-    "book-3:7–9": (unit) => reviewStoryPage(
-      "Read, Look, and Write",
-      "Read the short text. Answer each question with a complete sentence.",
-      "days · weather · activities",
-      [
-        "Today is Sunday.",
-        "It is sunny.",
-        "Lumi and Ludi play baseball.",
-        "They like baseball."
-      ],
-      [
-        { question: "What day is today?", asset: storyAsset(unit, "Sunday"), expectedAnswer: "It is Sunday." },
-        { question: "How's the weather?", asset: storyAsset(unit, "sunny"), expectedAnswer: "It is sunny." },
-        { question: "What do they play?", asset: storyAsset(unit, "baseball"), expectedAnswer: "They play baseball." },
-        { question: "Do they like baseball?", asset: storyAsset(unit, "baseball"), expectedAnswer: "Yes, they do." }
-      ]
-    )
+    "book-3:7–9": (unit, day) => {
+      const [today,weather,sport,activity,other] = [
+        ["Sunday","sunny","baseball","ride a bike","soccer"],["Saturday","windy","soccer","fly a kite","golf"],
+        ["Friday","cloudy","basketball","read a book","volleyball"],["Monday","sunny","tennis","ride a bike","badminton"]
+      ][(day-1)%4];
+      return reviewStoryPage("Read, Look, and Write","Read the short text. Answer each question.","days · weather · activities",
+        [`It is ${weather} this ${today}.`,`Lumi wants to play ${sport} with Ludi.`,`Ludi wants to ${activity}.`,
+         `Nova likes ${sport}, too.`,`She and Lumi play ${sport} together.`],
+        [
+          ["What day is it?",today,`It is ${today}.`],["How is the weather?",weather,`It is ${weather}.`],
+          ["What does Lumi want to play?",sport,`She wants to play ${sport}.`],
+          ["What does Ludi want to do?",activity,`He wants to ${activity}.`],
+          [`Does Nova like ${sport}?`,sport,"Yes, she does."],
+          [`Does Lumi want to play ${other}?`,other,`No, she wants to play ${sport}.`],
+          [`Who plays ${sport} with Lumi?`,sport,"Nova plays with Lumi."],
+          [`Do Nova and Lumi ${activity} together?`,activity,`No, they play ${sport} together.`]
+        ].map(([question,word,expectedAnswer])=>({question,asset:storyAsset(unit,word),expectedAnswer})));
+    }
   };
 
   function reviewFocusPage(unit, day) {
@@ -1657,14 +1783,18 @@
       "There is / There are · numbers",
       [
         "Lumi and Ludi are in the classroom.",
-        "They look at some books and robots.",
-        "There is a table, too."
+        "There are books, dolls, and robots.",
+        "There is a table but no television."
       ],
       [
         { question: "Are there thirteen books?", asset: { image: "assets/images/book1/unit5/book.png" }, expectedAnswer: "No, there aren't; there are sixteen books." },
         { question: "How many robots are there?", asset: storyAsset(unit, "robot"), expectedAnswer: "There are two robots." },
         { question: "Is there a table?", asset: storyAsset(unit, "table"), expectedAnswer: "Yes, there is." },
-        { question: "Are there fifteen books?", asset: { image: "assets/images/book1/unit5/book.png" }, expectedAnswer: "No, there aren't. There are sixteen books." }
+        { question: "Is there a television?", asset: storyAsset(unit,"television"), expectedAnswer: "No, there is not." },
+        { question: "Are there five robots?", asset: storyAsset(unit,"robot"), expectedAnswer: "No, there are two robots." },
+        { question: "How many dolls are there?", asset: storyAsset(unit,"doll"), expectedAnswer: "There are five dolls." },
+        { question: "Where are Lumi and Ludi?", asset: storyAsset(unit,"table"), expectedAnswer: "They are in the classroom." },
+        { question: "How many tables are there?", asset: storyAsset(unit,"table"), expectedAnswer: "There is one table." }
       ],
       [
         { image: "assets/images/book1/unit5/book.png" },
@@ -1854,7 +1984,9 @@
             contextLines: ["Ludi: Do Lumi and Nova like pizza?", "Milo: Yes, they do."],
             choices: ["They like pizza.", "He doesn't like tea.", "I like hamburgers."],
             expectedAnswer: "They like pizza."
-          }
+          },
+          { contextLines:["Milo: I like pizza, but not tea.","Nova: Does Milo like tea?"],choices:["Yes, he does.","No, he doesn't.","Yes, she does."],expectedAnswer:"No, he doesn't." },
+          { contextLines:["Lumi: I like sandwiches.","Ludi: I like sandwiches, too.","Nova: What do you like?"],choices:["We like tea.","She likes milk.","We like sandwiches."],expectedAnswer:"We like sandwiches." }
         ]
       };
     }
@@ -1878,7 +2010,12 @@
           {
             dialogueLines: ["Lumi: Who has six ears?", "Ludi: Willa have six ears.", "Lumi: Willa is over there."],
             expectedAnswer: "Willa has six ears."
-          }
+          },
+          {dialogueLines:["Lumi: Who have long legs?","Milo: I do.","Lumi: Yes, your legs are long."],expectedAnswer:"Who has long legs?"},
+          {dialogueLines:["Ludi: Does Nova have two feet?","Lumi: Yes, she does.","Ludi: She has two foot."],expectedAnswer:"She has two feet."},
+          {dialogueLines:["Milo: Does Lumi have big ears?","Nova: No, she has small ears.","Milo: Lumi has big ears."],expectedAnswer:"Lumi has small ears."},
+          {dialogueLines:["Mia: Who has big hands?","Nova: My brother does.","Mia: Your brother have big hands."],expectedAnswer:"Your brother has big hands."},
+          {dialogueLines:["Ludi: I have one nose.","Lumi: Ludi has two noses.","Ludi: No, just one."],expectedAnswer:"Ludi has one nose."}
         ]
       };
     }
@@ -1918,7 +2055,11 @@
           { source: "There is one book.", directive: "Change ‘one book’ to ‘fifteen books.’", expectedAnswer: "There are fifteen books." },
           { source: "There are twelve pens.", directive: "Change ‘twelve pens’ to ‘one pen.’", expectedAnswer: "There is one pen." },
           { source: "Are there thirteen erasers?", directive: "Change ‘thirteen erasers’ to ‘one eraser.’", expectedAnswer: "Is there one eraser?" },
-          { source: "Is there one ruler?", directive: "Change ‘one ruler’ to ‘twenty rulers.’", expectedAnswer: "Are there twenty rulers?" }
+          { source: "Is there one ruler?", directive: "Change ‘one ruler’ to ‘twenty rulers.’", expectedAnswer: "Are there twenty rulers?" },
+          { source: "There is not a fan.", directive: "Change ‘a fan’ to ‘two fans’.", expectedAnswer: "There are not two fans." },
+          { source: "There is one chair.", directive: "Change ‘one chair’ to ‘six chairs’.", expectedAnswer: "There are six chairs." },
+          { source: "Is there a pencil case?", directive: "Change ‘a pencil case’ to ‘ten pencil cases’.", expectedAnswer: "Are there ten pencil cases?" },
+          { source: "Are there eight school bags?", directive: "Change ‘eight school bags’ to ‘one school bag’.", expectedAnswer: "Is there one school bag?" }
         ]
       };
     }
@@ -1962,9 +2103,226 @@
           const second = rest.join(" → ");
           return String(item.left) === first ? second : first;
         });
-        const displayedSides = oppositeSides.slice(1).concat(oppositeSides.slice(0, 1));
+        let seed = [...page.items.map(item=>item.expectedAnswer).join("|")].reduce((n,c)=>Math.imul(n ^ c.charCodeAt(0),16777619) >>> 0,2166136261);
+        const displayedSides = oppositeSides.slice();
+        for (let i = displayedSides.length - 1; i > 0; i--) {
+          seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+          const j = Math.floor(seed / 4294967296 * i);
+          [displayedSides[i],displayedSides[j]] = [displayedSides[j],displayedSides[i]];
+        }
         page.items.forEach((item, index) => { item.right = displayedSides[index]; });
       }
+    });
+  }
+
+  function completePictureAnswers(page, book, unit, day) {
+    const items = page.items;
+    const pairs = answerQuestionCandidates(book.id,[unit],day);
+    const pack = window.UNIT_PACKS?.[book.id+"/"+unit.id];
+    for (const asset of vocabularyItems(unit)) {
+      const row = pack?.pictureAnswerExtras?.[worksheetWord(asset)];
+      if (row) pairs.unshift({asset,question:row[0],answer:row[1]});
+    }
+    const usedPictures = new Set(items.map(i=>worksheetWord(i.asset)));
+    pairs.sort((a,b)=>Number(usedPictures.has(worksheetWord(a.asset)))-Number(usedPictures.has(worksheetWord(b.asset))));
+    for (const pair of pairs) {
+      if (items.length>=8) break;
+      if (!(pair.asset.image || pair.asset.sprite?.src || pair.asset.visual) ||
+          items.some(i=>i.prompt.toLowerCase()===pair.question.toLowerCase() ||
+            i.expectedAnswer.toLowerCase()===pair.answer.toLowerCase())) continue;
+      items.push({prompt:pair.question,expectedAnswer:pair.answer,asset:pair.asset});
+    }
+  }
+
+  function extendChoiceOrMatch(page, sources, book, day, priorPrompts, usedWords) {
+    const choice = page.type === "multiple_choice";
+    if (!choice && page.items.some(i => !i.expectedAnswer.includes(" → "))) return;
+    const pool = [];
+    for (const source of sources) {
+      const pack = window.UNIT_PACKS?.[book.id+"/"+source.id];
+      for (const d of [day,1,2,3,4]) {
+        for (const pair of standardProgressivePairs(source,d,book.id)) pool.push(pair);
+      }
+      pool.push(...answerQuestionCandidates(book.id,[source],day));
+      for (const asset of vocabularyItems(source)) {
+        const extra = pack?.pictureAnswerExtras?.[worksheetWord(asset)];
+        if (extra) pool.push({question:extra[0],answer:extra[1],asset});
+      }
+    }
+    const reverse = choice ? page.items.every(i=>i.expectedAnswer.endsWith("?")) :
+      !page.items[0].left.endsWith("?") && page.items[0].right.endsWith("?");
+    const norm = s=>s.trim().toLowerCase();
+    const left = new Set(page.items.map(i=>norm(choice?i.prompt:i.left)));
+    const right = new Set(page.items.map(i=>norm(choice?i.expectedAnswer:i.right)));
+    for (const pass of [0,1,2,3]) for (const pair of pool) {
+      if (page.items.length>=8) break;
+      const q=pair.question, a=pair.answer;
+      if (!q || !a || !pair.asset || !(pair.asset.image||pair.asset.sprite?.src||pair.asset.visual)) continue;
+      if (/who has/i.test(page.instruction) && !/^who has/i.test(q)) continue;
+      const prompt = reverse ? a : q, target = reverse ? q : a;
+      if (left.has(norm(prompt)) || right.has(norm(target)) || (!(pass%2) && priorPrompts.has(norm(prompt))) ||
+          (pass<2 && usedWords.has(pair.asset.word))) continue;
+      if (choice) {
+        const choices = choicesFor(target);
+        if (choices.length!==3) continue;
+        page.items.push({prompt,choices,expectedAnswer:target,asset:pair.asset});
+      } else {
+        page.items.push({left:prompt,right:target,expectedAnswer:q+" → "+a,asset:pair.asset});
+      }
+      left.add(norm(prompt));right.add(norm(target));priorPrompts.add(norm(prompt));usedWords.add(pair.asset.word);
+    }
+    if (choice) distributeMultipleChoiceAnswers([page]);
+    else removeRepeatedPageItems([page]);
+  }
+
+  // Extend only when the new row can use the existing page's directions.
+  // Never transplant a fact from another passage, picture chart or dialogue.
+  function extendWrittenPage(page, sources, book, day, prior, usedWords) {
+    const writes = ["template_picture_question","template_guided_question","template_independent_picture","template_final_output"].includes(page.type)
+      && page.items.every(i=>i.expectedAnswer.endsWith("?"));
+    const answers = ["answer_questions","template_mixed_answer_review"].includes(page.type) && !page.items.some(i=>i.expectedAnswer.endsWith("?"));
+    const reorder = ["template_question_order","template_answer_order"].includes(page.type);
+    const correct = ["template_fix_mistakes","template_mixed_correction"].includes(page.type);
+    if (!writes && !answers && !reorder && !correct) return;
+    const candidates = [];
+    const add=(prompt,expectedAnswer,asset)=>{if(prompt && expectedAnswer && prompt!==expectedAnswer)
+      candidates.push({prompt,expectedAnswer,...(asset?{asset,alt:"Picture clue"}:{})});};
+    for (const source of sources) {
+      const pack=window.UNIT_PACKS?.[book.id+"/"+source.id];
+      const pairs = [...standardProgressivePairs(source,day,book.id),...answerQuestionCandidates(book.id,[source],day)];
+      for(const asset of vocabularyItems(source)){
+        if(writes) for(const [word,question,answer] of pack?.writingPairs || [])
+          if(worksheetWord(asset).toLowerCase()===word.toLowerCase()) pairs.push({asset,question,answer});
+        const row=pack?.pictureAnswerExtras?.[worksheetWord(asset)];
+        if(row) pairs.push({asset,question:row[0],answer:row[1]});
+      }
+      for(const {question,answer,asset} of pairs){
+        if(writes && /\?$/.test(question) && (asset?.image||asset?.sprite?.src||asset?.visual)) {
+          // A bare "No" cannot tell the child which rejected noun to ask about.
+          if(/^no[, ]/i.test(answer)) continue;
+          const fruit=question.match(/^Are (these|those) (.+)\?$/i);
+          add(fruit ? "Yes, "+fruit[1]+" are "+fruit[2]+"." : answer, question,asset);
+        }
+        if(answers && (asset?.image||asset?.sprite?.src||asset?.visual)) add(question,answer,asset);
+      }
+      if(reorder || correct){
+        const questionOnly = /questions?/i.test(page.title) || (correct && page.items.every(i=>i.expectedAnswer.endsWith("?")));
+        const pool = [...(reorder ? pack?.extraReorders || [] : []),...(pack?.reorderSentences||[]),...sentencePool(source),...pairs.flatMap(p=>[p.question,p.answer])];
+        for(const entry of pool){
+          for(const sentence of String(entry).match(/[^.!?]+[.!?]/g)||[]){
+            const s=sentence.trim();
+            if (pack?.workshopExclude?.test(s) || questionOnly && !s.endsWith("?") || !questionOnly && reorder && s.endsWith("?")) continue;
+            if(reorder && fitsReorder(s,book.id)) add(scramble(s,book.id),s);
+            if(correct && !/^yes,|^no,/i.test(s)){
+              const wrong=grammarError(s);
+              if(wrong.replace(/\W/g,"").toLowerCase()!==s.replace(/\W/g,"").toLowerCase())
+                add((page.type==="template_fix_mistakes" && /^Mixed/.test(page.title)?"Fix the "+(s.endsWith("?")?"question":"answer")+": ":"")+wrong,s);
+            }
+          }
+        }
+      }
+    }
+    const pictures=new Set(page.items.map(i=>i.asset?.word));
+    candidates.sort((a,b)=>Number(pictures.has(a.asset?.word))-Number(pictures.has(b.asset?.word)));
+    for(const c of candidates){
+      if(page.items.length>=8) break;
+      if(c.asset?.word && usedWords?.has(c.asset.word))continue;
+      if(page.items.some(i=>i.prompt.toLowerCase()===c.prompt.toLowerCase() || i.expectedAnswer.toLowerCase()===c.expectedAnswer.toLowerCase()))continue;
+      if(prior.has(c.prompt.toLowerCase()) && book.id==="book-3" && sources.some(s=>s.id==="unit-4"))continue;
+      page.items.push(c);prior.add(c.prompt.toLowerCase());
+      if(c.asset?.word) usedWords?.add(c.asset.word);
+    }
+  }
+
+  function completeDailyWorksheet(pages, book, unit, day, priorPrompts) {
+    if(book.id==="book-2" && ["unit-4","unit-5"].includes(unit.id)) {
+      for(const p of pages) if(["template_picture_question","template_guided_question","template_independent_picture","template_final_output"].includes(p.type)) {
+        for(const item of p.items){
+          const q=item.expectedAnswer.match(/^Are (these|those) (.+)\?$/i);
+          const a=item.prompt.match(/^(?:Answer:\s*)?(Yes|No),.+?They are (.+)\.$/i);
+          if(!q || !a)continue;
+          if(a[1].toLowerCase()==="no"){
+            const rejected=[q[2],...vocabularyItems(unit).map(asset=>worksheetPlural(asset))].find(noun=>noun && noun!==a[2] && !p.items.some(other=>other!==item && other.expectedAnswer==="Are "+q[1]+" "+noun+"?"));
+            if(rejected){
+              item.prompt="No, "+q[1]+" aren't "+rejected+". They are "+a[2]+".";
+              item.expectedAnswer="Are "+q[1]+" "+rejected+"?";
+              continue;
+            }
+          }
+          item.expectedAnswer="Are "+q[1]+" "+a[2]+"?";
+          item.prompt="Yes, "+q[1]+" are "+a[2]+".";
+        }
+      }
+    }
+    if (pages.length === 5 && pages.every(p => p.items.length >= 8)) return;
+    const sources = unit.isReview ? book.units.filter(u => unit.sourceUnitIds.includes(u.id)) : [unit];
+    const swaps = { am:"is", is:"are", are:"is", has:"have", have:"has", likes:"like", like:"likes",
+      wants:"want", want:"wants", does:"do", do:"does", "doesn't":"don't", "don't":"doesn't" };
+    const words = text => String(text).match(/[a-z]+(?:['’-][a-z]+)*/gi) || [];
+    const max = BOOK_PROFILES[book.id]?.sentenceWords || 10;
+    const candidates = [];
+    for (const source of sources) {
+      const pack = window.UNIT_PACKS?.[book.id + "/" + source.id];
+      const lines = [...sentencePool(source), ...(pack?.reorderSentences || []),
+        ...(pack?.reading?.lines || []), ...(pack?.workshopSentences || [])];
+      for (const line of lines) for (const part of String(line).match(/[^.!?]+[.!?]/g) || []) {
+        const sentence = part.trim();
+        if (pack?.workshopExclude?.test(sentence)) continue;
+        if (words(sentence).length < 3 || words(sentence).length > max ||
+          !/^[a-z ,'.?!’-]+$/i.test(sentence) || /^(yes|no),\s+\w+\s+\w+[.!]$/i.test(sentence)) continue;
+        const action = /\bcan(?:not|'t)?\b/i.test(sentence) && sentence.match(/\b(?:sing|swim|type|dance|write|read|jump|run|cook|fly|draw|climb)\b/i);
+        const modal = pack?.modalBe && sentence.match(/\bcan(?:'t)?\b/i);
+        const match = modal || action || sentence.match(/\b(?:doesn't|don't|does|do|am|is|are|have|has|like|likes|want|wants)\b/i);
+        if (!match) continue;
+        const right = match[0];
+        let wrong = modal ? (/\b(I|we|they|you)\b/i.test(sentence) ? (/\bI\b/.test(sentence)?"am":"are"):"is") : action ? (right.toLowerCase()==="fly"?"flies":right.toLowerCase()+"s") : swaps[right.toLowerCase()];
+        if (/^[A-Z]/.test(right)) wrong = wrong[0].toUpperCase()+wrong.slice(1);
+        candidates.push({sentence,right,wrong,at:match.index});
+      }
+    }
+    const bank = [...new Map(candidates.map(c=>[c.sentence.toLowerCase(),c])).values()];
+    const usedToday = new Set();
+    function select(n,mode,index,existing=[]) {
+      const offset = ((day*17+index*11) % bank.length) || 0;
+      const sequence = bank.slice(offset).concat(bank.slice(0,offset));
+      const used = new Set(existing.flatMap(item=>[item.prompt,item.expectedAnswer]).filter(Boolean).map(s=>s.toLowerCase()));
+      const result = [];
+      for (const pass of [0,1,2]) for (const c of sequence) {
+        if (result.length === n) break;
+        if (used.has(c.sentence.toLowerCase())) continue;
+        const task = mode === "mix" ? ["circle","fix","build"][result.length % 3] : mode;
+        let actual = task === "build" && !fitsReorder(c.sentence,book.id) ? "fix" :
+          task === "fill" && !/^(?:am|is|are)$/i.test(c.right) ? "fix" : task;
+        const options = (result.length+day+index)%2 ? [c.right,c.wrong] : [c.wrong,c.right];
+        const fragment = actual === "fill" ? "______" : actual === "circle" ? "(" + options.join(" / ") + ")" : c.wrong;
+        let prompt = actual === "build" ? scramble(c.sentence,book.id)
+          : c.sentence.slice(0,c.at)+fragment+c.sentence.slice(c.at+c.right.length);
+        if (pass===2 && priorPrompts.has(prompt.toLowerCase()) && actual==="build") {
+          actual="fix";
+          prompt=c.sentence.slice(0,c.at)+c.wrong+c.sentence.slice(c.at+c.right.length);
+        }
+        if (used.has(prompt.toLowerCase())) continue;
+        if ((!pass && usedToday.has(c.sentence)) || (pass < 2 && priorPrompts.has(prompt.toLowerCase()))) continue;
+        result.push({prompt,expectedAnswer:c.sentence,task:actual});
+        used.add(c.sentence.toLowerCase()); used.add(prompt.toLowerCase()); usedToday.add(c.sentence);
+        priorPrompts.add(prompt.toLowerCase());
+      }
+      if (result.length !== n) throw new Error("Insufficient lesson material: "+book.id+"/"+unit.id+" day "+day+" page "+(index+1)+" ("+result.length+"/"+n+")");
+      return result;
+    }
+    const modes = ["fill","build","fix","mix","mix"];
+    const titles = ["Fill In or Correct","Build and Correct","Find the Mistake","Grammar in Action","Final Grammar Check"];
+    const make = (index,mode,title,type) => ({type,layout:"locked_template",title,
+      instruction:"Follow the direction for each sentence.",skill:unitSkillLabel(unit),items:select(8,mode,index)});
+    const readingFill = day === 3 && !unit.isReview && window.UNIT_PACKS?.[book.id+"/"+unit.id]?.passagePractice;
+    if (pages.length === 4) pages.push(readingFill || make(4,modes[day-1],titles[day-1],"lesson_workshop_"+day));
+    const usedWords = new Set(pages.flatMap(p=>p.items.map(i=>i.asset?.word)).filter(Boolean));
+    pages.forEach((p,index)=>{
+      if (p.items.length < 8 && ["matching","multiple_choice"].includes(p.type))
+        extendChoiceOrMatch(p,sources,book,day,priorPrompts,usedWords);
+      if (p.type === "template_situation_response") pages[index]=make(index,"mix","Sentence Practice","lesson_application_check");
+      else if (p.type === "template_picture_answer" && p.items.length < 8) completePictureAnswers(p,book,unit,day);
+      else if (p.items.length < 8) extendWrittenPage(p,sources,book,day,priorPrompts,unit.isReview ? usedWords : null);
     });
   }
 
@@ -1985,14 +2343,61 @@
         pages[3] = cumulativeMixedAnswerPage(book, unit);
       }
       applyRepresentativeQuestionTypes(book.id, unit.id, day, pages);
+      const extensions = window.UNIT_PACKS?.[`${book.id}/${unit.id}`]?.worksheetExtensions?.[day];
+      for (const extension of Array.isArray(extensions) ? extensions : extensions ? [extensions] : []) {
+        if (extension.pageIndex > pages.length) continue;
+        const page = extension.page;
+        pages[extension.pageIndex] = { ...page, items: page.items.map((item) =>
+          page.type === "order_match" ? { ...item, prompt: scramble(item.question, book.id) } :
+          page.type === "template_question_order" && !item.prompt
+            ? { ...item, prompt: scramble(item.expectedAnswer, book.id, item.orderChunks) }
+            : { ...item }
+        ) };
+        if (page.pictureTable) {
+          const vocabulary = vocabularyItems(unit);
+          pages[extension.pageIndex].pictureTable = {
+            ...page.pictureTable,
+            columns: page.pictureTable.columns.map((word) => ({
+              word, asset: vocabulary.find((asset) => worksheetWord(asset) === word)
+            }))
+          };
+        }
+      }
+      enforceReorderLength(pages, unit, book.id);
       removeRepeatedPageItems(pages);
+      const pack = window.UNIT_PACKS?.[book.id + "/" + unit.id];
+      if (pack?.pageTarget && day === 4) {
+        const cumulative = pages.find(p=>p.type === "template_mixed_answer_review");
+        for (const pair of standardProgressivePairs(unit, day, book.id)) {
+          if (!cumulative || cumulative.items.length >= pack.pageTarget) break;
+          if (!cumulative.items.some(i=>i.prompt === pair.question || i.expectedAnswer === pair.answer))
+            cumulative.items.push({prompt:pair.question,expectedAnswer:pair.answer,asset:pair.asset});
+        }
+      }
+      fillReviewedChoicePages(book.id, unit, day, pages);
       fillAnswerQuestionReview(pages, book, unit, day);
       normalizeQuestionWritingPages(pages);
       distributeMultipleChoiceAnswers(pages);
       lesson.worksheet = { ...(lesson.worksheet || {}), day, unitTitle: unit.title, pages };
     })));
+    for (const book of catalog || []) for (const unit of book.units) {
+      const priorPrompts = new Set(unit.lessons.flatMap(l=>l.worksheet.pages.flatMap(p=>p.items.map(i=>String(i.prompt||i.left||"").toLowerCase()))));
+      for (const lesson of unit.lessons) completeDailyWorksheet(lesson.worksheet.pages,book,unit,lesson.worksheet.day,priorPrompts);
+      const reading = window.DAY3_READINGS?.[book.id+"/"+unit.id];
+      const dayThree = unit.lessons.find(lesson => lesson.worksheet.day === 3);
+      if (dayThree && reading) {
+        const vocabulary = [unit,...book.units].flatMap(vocabularyItems);
+        const heroAssets = reading.word.split("|").map(word => vocabulary.find(asset =>
+          [worksheetWord(asset),...(asset.aliases || [])].some(name => String(name).toLowerCase().replace(/\(.*\)$/, "") === word)
+          && (asset.image || asset.sprite || asset.visual))).filter(Boolean);
+        dayThree.worksheet.pages[4] = {type:"reading_comprehension", layout:"locked_template",
+          title:reading.title, instruction:"Read the passage. Answer the five questions in English.",
+          skill:unit.grammarFocus || "Reading comprehension", passageLines:reading.passageLines.slice(),
+          heroAssets, items:reading.questions.map(question => ({...question}))};
+      }
+    }
   }
 
-  window.WorksheetData = { DAY_TYPES, attach, buildPages };
+  window.WorksheetData = { DAY_TYPES, attach, buildPages, fitsReorder, scramble };
   if (Array.isArray(window.COURSE_CATALOG)) attach(window.COURSE_CATALOG);
 })(window);

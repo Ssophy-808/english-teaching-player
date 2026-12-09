@@ -16,6 +16,7 @@ global.window = global;
   "data/course-schema.js",
   "js/teaching-flow.js",
   "data/worksheet-unit-packs.js",
+  "data/day3-readings.js",
   "data/worksheet-data.js"
 ].forEach((file) => require(path.join(root, file)));
 
@@ -183,6 +184,7 @@ function pageContentForAllowlist(page) {
     ...(page.items || []).flatMap((item) => [
       itemPrompt(item),
       ...(item.choices || []).map(choiceText),
+      ...(item.fragments || []),
       ...(item.contextLines || []),
       ...(item.dialogueLines || []),
       ...(item.situationLines || []),
@@ -345,7 +347,7 @@ function readingSentences(page) {
 }
 
 function auditReading(page, location, bookId, profile) {
-  if (bookId === "book-1" && page.type === "reading_comprehension") {
+  if (bookId === "book-1" && page.type === "reading_comprehension" && !location.endsWith("/day-3/page-5:reading_comprehension")) {
     add("book1_reading_comprehension", location, "Book 1 must not contain reading_comprehension pages.");
   }
   if (!["reading_comprehension", "reading_cloze", "story_cloze"].includes(page.type)) return;
@@ -406,12 +408,13 @@ books.forEach((book) => {
       auditGrammarFocus(unit, lesson, dayLocation);
       (lesson.worksheet?.pages || []).forEach((page, pageIndex) => {
         const location = `${dayLocation}/page-${pageIndex + 1}:${page.type}`;
-        auditDuplicates(page, location, unit);
+        const complete = {...page,items:page.items.concat(page.extraPractice || [])};
+        auditDuplicates(complete, location, unit);
         auditMultipleChoice(page, location);
         auditScramble(page, location, profile);
-        auditAnswerLength(page, location, profile);
-        auditAllowlist(page, location, allowlist);
-        auditForbiddenStrings(page, location);
+        auditAnswerLength(complete, location, profile);
+        auditAllowlist(complete, location, allowlist);
+        auditForbiddenStrings(complete, location);
         auditReading(page, location, book.id, profile);
         auditMedia(page, location);
       });

@@ -334,6 +334,11 @@
 .wb-context-write .wb-handwriting-row { height: 8mm; }
 .wb-order-list { grid-template-columns: 1fr 1fr; }
 .wb-order-list > li { min-height: 70mm; }
+.wb-order-list:has(>li:nth-child(8)) > li { min-height:48mm; }
+.wb-fruit-pairs { display:grid; gap:2mm; }
+.wb-fruit-pairs figure { margin:0; display:flex; gap:1mm; align-items:center; }
+.wb-fruit-pairs :is(.wb-picture,.wb-visual) { width:12mm;height:12mm; }
+.wb-fruit-pairs figure:last-child :is(.wb-picture,.wb-visual) { width:9mm;height:9mm; }
 .wb-order-lines p { padding: 1mm 0; border-bottom: 1px dotted #8b9bae; }
 .wb-order-answer { margin-top: 3mm; padding: 2mm 3mm; border-bottom: 1px solid #333; font-size: 11pt; }
 .wb-mistake-list { gap: 3mm; }

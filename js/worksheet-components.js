@@ -25,6 +25,7 @@
   };
 
   function countCue(item) {
+    if(item?.count) return String(item.count);
     const text = [item?.expectedAnswer, item?.answer, item?.prompt, item?.question, item?.left].filter(Boolean).join(" ");
     const match = text.match(/There are\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i)
       || text.match(/Are there\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i);
@@ -106,12 +107,13 @@
       <span class="wb-scene-arrow is-far">→</span>
       <div class="wb-fruit-group is-far"><strong>${escapeHtml(page.fruitScene.far?.label || "those · far")}</strong><div>${Array.from({ length: page.fruitScene.far?.count || 3 }, () => assetMarkup(page.fruitScene.far?.asset, "Fruit far from Lumi")).join("")}</div></div>
     </div>` : "";
+    const groups = page.pairedFruit && page.heroAssets?.length===4 ? '<div class="wb-fruit-pairs">'+["These","Those"].map((label,i)=>'<figure><b>'+label+'</b>'+page.heroAssets.slice(i*2,i*2+2).map(a=>assetMarkup(a,"Fruit")).join("")+'</figure>').join("")+'</div>' : "";
     const passage = `<p>${escapeHtml((page.passageLines || []).join(" "))}</p>`;
     const questions = (page.items || []).map((item, index) => `
       <li><span class="wb-reading-number">${index + 1}.</span><div><p>${escapeHtml(item.prompt)}</p>${answerLines(1)}</div></li>`).join("");
     return `<section class="wb-reading-comprehension wb-passage-page">
       <div class="wb-reading-card${fruitScene ? " is-fruit-reading" : ""}">
-        ${fruitScene || (picture ? `<div class="wb-reading-scene">${picture}</div>` : "")}
+        ${fruitScene || groups || (picture ? `<div class="wb-reading-scene">${picture}</div>` : "")}
         <div class="wb-reading-text">${passage}</div>
       </div>
       <ol>${questions}</ol>

@@ -1004,12 +1004,8 @@
   function unitReadingPage(unit, bookId, pairsForDay) {
     const reading = window.UNIT_PACKS?.[`${bookId}/${unit.id}`]?.reading;
     if (!reading) return null;
-    const heroAssets = (reading.heroWords || []).map((heroWord) => pairsForDay.find((pair) => {
-      const word = worksheetWord(pair.asset).toLowerCase();
-      const target = String(heroWord).toLowerCase();
-      return word === target || word.startsWith(target) || target.startsWith(word);
-    })?.asset).filter(Boolean);
-    if (!heroAssets.length && pairsForDay[0]?.asset) heroAssets.push(pairsForDay[0].asset);
+    const heroAssets = (reading.heroWords || []).map(word => vocabularyItems(unit).find(asset =>
+      worksheetWord(asset).toLowerCase() === word.toLowerCase())).filter(Boolean);
     return {
       type: "reading_comprehension",
       layout: "locked_template",
@@ -1018,6 +1014,7 @@
       skill: reading.skill,
       passageLines: reading.lines.slice(),
       heroAssets,
+      pairedFruit: reading.pairedFruit,
       items: reading.questions.map((question) => ({ prompt: question.q, expectedAnswer: question.a }))
     };
   }
@@ -1638,21 +1635,26 @@
       const numberWord = /^(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/i;
       const numberPair = unusedPool.find((pair) => numberWord.test(worksheetWord(pair.asset)));
       const unusedPairs = [numberPair, ...unusedPool.filter((pair) => pair !== numberPair && !numberWord.test(worksheetWord(pair.asset)))].filter(Boolean).slice(0, 4);
+      const counts = ["one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
+      const school = ["book","pen","pencil","chair","desk","ruler","eraser","school bag","pencil case"];
+      const items = unusedPairs.flatMap(pair=>{
+        const sentences=String(pair.answer).match(/There (?:is|are)[^.!?]*[.!?]/g);
+        if(!sentences || !pair.asset) return [];
+        return [{prompt:"",asset:numberWord.test(worksheetWord(pair.asset))?{image:"assets/images/book1/unit5/book.png"}:pair.asset,expectedAnswer:sentences.at(-1).replace(/yo-yoes/g,"yo-yos")}];
+      });
+      for(let k=0;items.length<8 && k<school.length;k++){
+        const word=school[(k+day*2)%school.length];
+        const image="assets/images/book1/unit5/"+word.replaceAll(" ","-")+".png";
+        if(items.some(i=>i.asset.image===image || worksheetWord(i.asset)===word))continue;
+        const count=(day*3+k*7)%20+1;
+        items.push({prompt:"",asset:{word,image},expectedAnswer:count===1?"There is one "+word+".":"There are "+counts[count-1]+" "+word+"s."});
+      }
       return reviewSelectionPage(
         "read_write_clues",
         "Look, Count, and Write",
         "Look at each picture and number. Write one complete sentence.",
         "There is / There are · numbers",
-        unusedPairs.map((pair) => {
-          const numberOnly = numberWord.test(worksheetWord(pair.asset));
-          const bookPicture = { image: "assets/images/book1/unit5/book.png" };
-          const sentences = String(pair.answer).match(/There (?:is|are)[^.!?]*[.!?]/g) || [];
-          return {
-            prompt: "",
-            asset: numberOnly ? { image: bookPicture.image, sprite: bookPicture.sprite, visual: bookPicture.visual } : pair.asset,
-            expectedAnswer: sentences.at(-1) || firstSentence(pair.answer)
-          };
-        }),
+        items,
         true
       );
     },
@@ -1730,10 +1732,7 @@
       "Look at each picture and number. Write one complete sentence.",
       "has / have · body and appearance",
       [
-        { prompt: "Hands:", asset: storyAsset(unit, "hand"), expectedAnswer: "He has two hands." },
-        { prompt: "Eyes:", asset: storyAsset(unit, "eye"), expectedAnswer: "She has two eyes." },
-        { prompt: "Hair:", asset: storyAsset(unit, "curly"), expectedAnswer: "Lumi has curly hair." },
-        { prompt: "Bicycle:", asset: storyAsset(unit, "bicycle"), expectedAnswer: "Ludi has a bicycle." }
+        ...[["He","hand",2,"two hands"],["She","eye",2,"two eyes"],["Lumi","curly",0,"curly hair"],["Ludi","bicycle",1,"a bicycle"],["They","computer",2,"two computers"],["I","ear",2,"two ears"],["We","model car",3,"three model cars"],["Mia","straight",0,"straight hair"]].map(([subject,word,count,phrase])=>({prompt:subject+":",count,asset:storyAsset(unit,word),expectedAnswer:subject+(/^(I|We|They)$/.test(subject)?" have ":" has ")+phrase+"."}))
       ],
       true
     ),
@@ -1902,7 +1901,12 @@
             situationLines: ["Ms. Wang: “Hello. I am Ms. Wang.”", "Ms. Wang: “I am a woman and a teacher.”"],
             choices: ["I am Ms. Wang.", "I am a teacher.", "I am a boy."],
             expectedAnswer: "I am a boy."
-          }
+          },
+          {situationLines:["Mia: I am Mia.","Mia: I am not a teacher."],choices:["I am Mia.","I am not Mia.","I am not a teacher."],expectedAnswer:"I am not Mia."},
+          {situationLines:["Tom: I am a man.","Tom: I am a teacher."],choices:["I am Tom.","I am a man.","I am a girl."],expectedAnswer:"I am a girl."},
+          {situationLines:["Nova: I am a student.","Nova: I am not Lumi."],choices:["I am Lumi.","I am a student.","I am Nova."],expectedAnswer:"I am Lumi."},
+          {situationLines:["Milo: I am Milo.","Milo: I am a boy."],choices:["I am a boy.","I am a woman.","I am Milo."],expectedAnswer:"I am a woman."},
+          {situationLines:["Ivy: Hello. I am Ivy.","Ivy: I am a teacher."],choices:["I am not a teacher.","I am Ivy.","I am a teacher."],expectedAnswer:"I am not a teacher."}
         ]
       };
     }
@@ -1919,17 +1923,26 @@
           "Lumi: I am Lumi.",
           "Ludi: How old are you, Lumi?",
           "Lumi: I am eight years old. How old are you?",
-          "Ludi: I am nine years old."
+          "Ludi: I am nine years old.",
+          "Mia: Hello, Lumi. I am six.",
+          "Lumi: Hi, Mia! How old is Tom?",
+          "Tom: I am seven."
         ],
         cards: [
           { title: "Student 1", fields: [{ label: "Name", value: "Lumi" }, { label: "Age", value: "eight" }] },
-          { title: "Student 2", fields: [{ label: "Name", value: "Ludi" }, { label: "Age", value: "nine" }] }
+          { title: "Student 2", fields: [{ label: "Name", value: "Ludi" }, { label: "Age", value: "nine" }] },
+          { title: "Student 3", fields: [{ label: "Name", value: "Mia" }, { label: "Age", value: "six" }] },
+          { title: "Student 4", fields: [{ label: "Name", value: "Tom" }, { label: "Age", value: "seven" }] }
         ],
         items: [
           { prompt: "Student 1 — Name", expectedAnswer: "Lumi" },
           { prompt: "Student 1 — Age", expectedAnswer: "eight" },
           { prompt: "Student 2 — Name", expectedAnswer: "Ludi" },
-          { prompt: "Student 2 — Age", expectedAnswer: "nine" }
+          { prompt: "Student 2 — Age", expectedAnswer: "nine" },
+          { prompt: "Student 3 — Name", expectedAnswer: "Mia" },
+          { prompt: "Student 3 — Age", expectedAnswer: "six" },
+          { prompt: "Student 4 — Name", expectedAnswer: "Tom" },
+          { prompt: "Student 4 — Age", expectedAnswer: "seven" }
         ]
       };
     }
@@ -2033,13 +2046,20 @@
           { label: "fan", value: "✓" },
           { label: "television", value: "✓" },
           { label: "telephone", value: "✗" },
-          { label: "trash can", value: "✗" }
+          { label: "trash can", value: "✗" },
+          { label: "window", value: "✓" },
+          { label: "blackboard", value: "✗" },
+          { label: "whiteboard", value: "✓" }
         ],
         items: [
           { prompt: "Is there a door in Mia's classroom?", expectedAnswer: "Yes, there is." },
-          { prompt: "Is there a fan in Mia's classroom?", expectedAnswer: "Yes, there is." },
+          { prompt: "Is there a fan or a telephone?", expectedAnswer: "There is a fan." },
           { prompt: "Is there a telephone in Mia's classroom?", expectedAnswer: "No, there is not." },
-          { prompt: "Is there a trash can in Mia's classroom?", expectedAnswer: "No, there is not." }
+          { prompt: "Is there a trash can?", expectedAnswer: "No, there is no trash can." },
+          { prompt: "Is there a blackboard or a whiteboard?", expectedAnswer: "There is a whiteboard." },
+          { prompt: "Is there a window?", expectedAnswer: "Yes, there is a window." },
+          { prompt: "Is there a television?", expectedAnswer: "Yes, there is a television." },
+          { prompt: "Is there a blackboard?", expectedAnswer: "No, there is no blackboard." }
         ]
       };
     }
@@ -2224,9 +2244,10 @@
     }
     const pictures=new Set(page.items.map(i=>i.asset?.word));
     candidates.sort((a,b)=>Number(pictures.has(a.asset?.word))-Number(pictures.has(b.asset?.word)));
-    for(const c of candidates){
+    // Prefer unused art; reuse it across pages only for distinct questions.
+    for(const c of candidates.concat(usedWords ? candidates.map(c=>({...c,repeatArt:true})) : [])){
       if(page.items.length>=8) break;
-      if(c.asset?.word && usedWords?.has(c.asset.word))continue;
+      if(!c.repeatArt && c.asset?.word && usedWords?.has(c.asset.word))continue;
       if(page.items.some(i=>i.prompt.toLowerCase()===c.prompt.toLowerCase() || i.expectedAnswer.toLowerCase()===c.expectedAnswer.toLowerCase()))continue;
       if(prior.has(c.prompt.toLowerCase()) && book.id==="book-3" && sources.some(s=>s.id==="unit-4"))continue;
       page.items.push(c);prior.add(c.prompt.toLowerCase());

@@ -95,7 +95,7 @@ books.forEach((book) => {
           assert.equal(allItems.length,5);
           assert.equal(new Set(page.items.map(item=>item.prompt)).size,5);
           assert.ok(page.passageLines.length>=3);
-        } else if (["template_picture_answer","matching","multiple_choice","grammar_circle","word_path"].includes(page.type)) assert.equal(allItems.length,8);
+        } else assert.ok(page.items.length >= 8, `${book.id}/${unit.id}/Day ${index+1}/page ${pageIndex+1}: ${page.type} needs eight native items`);
         assert.ok(!page.extraPractice?.length, "Never pad a page with another task");
         assert.ok(allItems.every(i=>i.expectedAnswer || i.answer));
         const workshop = page.type.startsWith("lesson_workshop_") || page.type === "lesson_application_check";
@@ -314,7 +314,7 @@ books.forEach((book) => {
     focusPages.forEach((page) => {
       reviewFocusTypesSeen.add(page.type);
       if (["read_and_check","grammar_circle","word_path","story_cloze"].includes(page.type)) assert.equal(page.items.length, 8);
-      else assert.ok(page.items.length >= 3 && page.items.length <= 5, book.id + "/" + review.id + "/" + page.type + " needs 3–5 focused items");
+      else assert.ok(page.items.length >= 8, book.id + "/" + review.id + "/" + page.type + " needs eight focused items");
       const answers = page.items.map((item) => item.expectedAnswer);
       assert.ok(answers.every(Boolean), book.id + "/" + review.id + "/" + page.type + " needs a reference answer for every item");
       assert.equal(new Set(answers.map((answer) => answer.toLowerCase())).size, answers.length, book.id + "/" + review.id + "/" + page.type + " answers must be unique");
@@ -482,8 +482,8 @@ const abilityTableHtml = abilityHtml.match(/<table\b.*?<\/table>/s)[0];
 assert.equal((abilityTableHtml.match(/scope="col"/g) || []).length, 8);
 assert.equal((abilityTableHtml.match(/<td>[✓✗]<\/td>/g) || []).length, 32);
 assert.doesNotMatch(abilityTableHtml, /\b(?:jump|read|write|type|dance|sing|run|swim)\b/i);
-assert.equal((abilityHtml.split('<section class="wb-extra">')[0].match(/wb-handwriting-row/g) || []).length, 4);
-assert.deepEqual(abilityComparison.items.map(({ prompt, expectedAnswer }) => {
+assert.equal((abilityHtml.match(/wb-handwriting-row/g) || []).length, 8);
+assert.deepEqual(abilityComparison.items.slice(0,4).map(({ prompt, expectedAnswer }) => {
   const [, subject, actions] = prompt.match(/^Can (Lumi and Ludi|Goody and Mia|Lumi|Ludi) (.+)\?$/);
   const people = subject.split(" and ");
   const verbs = actions.split(" and ");
@@ -492,6 +492,12 @@ assert.deepEqual(abilityComparison.items.map(({ prompt, expectedAnswer }) => {
   const pronoun = people.length > 1 ? "they" : subject === "Lumi" ? "she" : "he";
   return expectedAnswer === (yes ? `Yes, ${pronoun} can.` : `No, ${pronoun} can't.`);
 }), [true, true, true, true]);
+for(const {prompt,expectedAnswer} of abilityComparison.items.slice(4)) {
+  const verbs = prompt.match(/^Who can (.+)\?$/)[1].split(" and ");
+  const names = [...abilityFacts].filter(([,can])=>verbs.every(v=>can.has(v))).map(([name])=>name);
+  assert.equal(names.length,1);
+  assert.equal(expectedAnswer,names[0]+" can "+verbs.join(" and ")+".");
+}
 [[1, 1], [3, 1], [6, 2]].forEach(([unitNumber, pageIndex]) => {
   const unit = books.find((book) => book.id === "book-3").units.find((item) => item.id === `unit-${unitNumber}`);
   const lesson = unit.lessons[3];
@@ -529,7 +535,7 @@ assert.equal(sportsLesson.worksheet.pages.find((page) => page.type === "template
 const colorPicturePage = colorLessons[0].worksheet.pages[0];
 const colorDialoguePage = colorLessons[1].worksheet.pages[2];
 assert.equal(colorDialoguePage.type, "put_dialogue_in_order");
-assert.equal(colorDialoguePage.items.length, 4);
+assert.equal(colorDialoguePage.items.length, 8);
 for (const item of colorDialoguePage.items) {
   assert.equal(item.lines.length, 4);
   assert.deepEqual(item.expectedAnswer.split(" → ").sort(), ["A", "B", "C", "D"]);

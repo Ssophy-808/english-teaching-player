@@ -172,7 +172,11 @@
         { lines: ["A. It is yellow.", "B. Is your book green?", "C. What color is it?", "D. No, it is not."], expectedAnswer: "B → D → C → A" },
         { lines: ["A. Is the pen blue?", "B. It is a pen.", "C. Yes, it is blue.", "D. What is it?"], expectedAnswer: "D → B → A → C" },
         { lines: ["A. Is it a ruler?", "B. What color is the pencil?", "C. No, it is a pencil.", "D. It is green."], expectedAnswer: "A → C → B → D" },
-        { lines: ["A. Yes, it is an eraser.", "B. It is pink.", "C. Is it an eraser?", "D. What color is the eraser?"], expectedAnswer: "C → A → D → B" }
+        { lines: ["A. Yes, it is an eraser.", "B. It is pink.", "C. Is it an eraser?", "D. What color is the eraser?"], expectedAnswer: "C → A → D → B" },
+        { lines:["A. No, my bag is brown.","B. Is your bag black?","C. It is my school bag.","D. What is that?"],expectedAnswer:"D → C → B → A" },
+        { lines:["A. Is your chair white?","B. What color is it?","C. It is orange.","D. No, it is not."],expectedAnswer:"A → D → B → C" },
+        { lines:["A. What color is your pencil case?","B. What is this?","C. It is my pencil case.","D. It is purple."],expectedAnswer:"B → C → A → D" },
+        { lines:["A. It is red.","B. No, it is my desk.","C. What color is your desk?","D. Is that your chair?"],expectedAnswer:"D → B → C → A" }
       ],
       pairForVocabulary(word, index, day, vocabulary) {
         const col = schoolColors.indexOf(word);
@@ -356,7 +360,11 @@
               { prompt: "Can Lumi and Ludi read?", expectedAnswer: "Yes, they can." },
               { prompt: "Can Goody and Mia swim?", expectedAnswer: "No, they can't." },
               { prompt: "Can Lumi read and sing?", expectedAnswer: "Yes, she can." },
-              { prompt: "Can Ludi type and swim?", expectedAnswer: "No, he can't." }
+              { prompt: "Can Ludi type and swim?", expectedAnswer: "No, he can't." },
+              { prompt: "Who can type and sing?", expectedAnswer: "Mia can type and sing." },
+              { prompt: "Who can jump and sing?", expectedAnswer: "Lumi can jump and sing." },
+              { prompt: "Who can dance and swim?", expectedAnswer: "Goody can dance and swim." },
+              { prompt: "Who can read and dance?", expectedAnswer: "Ludi can read and dance." }
             ]
           }
         }
@@ -836,4 +844,132 @@
     "book-3/unit-8": [["Monday","Is today Monday?","Yes, today is Monday."],["Saturday","Is today Saturday?","Yes, today is Saturday."],["read a book","Does she like to read a book?","Yes, she likes to read a book."]]
   };
   for(const [key,rows] of Object.entries(writingPairs)) (window.UNIT_PACKS[key] ||= {}).writingPairs = rows;
+  // Fixed Day 2 texts and their own comprehension questions (not the Day 3 reading bank).
+  const expandedReadings = [
+    [2,1,["Mia and Ben are in Mia's classroom.","There is a blue door and a whiteboard.","The table is brown, not black.","There is a fan but no telephone."], [
+      "Is this Mia's classroom?|Yes, it is.",
+      "What color is the door?|It is blue.",
+      "Is there a blackboard or a whiteboard?|There is a whiteboard.",
+      "What color is the table?|It is brown.",
+      "Is the table black?|No, it is not.",
+      "Is there a fan?|Yes, there is.",
+      "Is there a telephone?|No, there is not.",
+      "Who is in class with Mia?|Ben is in class with Mia."
+    ], ["door","fan"]],
+    [2,2,["There are eleven blue books.","There are fifteen red pens.","The twelve rulers are green.","There is one yellow eraser."], [
+      "Are there ten books?|No, there are eleven books.",
+      "What color are the books?|They are blue.",
+      "Are the fifteen pens green?|No, they are red.",
+      "Are there fifteen pens or fifteen rulers?|There are fifteen pens.",
+      "What color are the rulers?|They are green.",
+      "Are there twelve rulers?|Yes, there are.",
+      "Is there one eraser?|Yes, there is.",
+      "What color is the eraser?|It is yellow."
+    ], []],
+    [2,3,["There is one red ball.","There are five green yo-yos.","The ten blocks are blue.","There are two brown teddy bears."], [
+      "How many balls are there?|There is one ball.",
+      "What color is the ball?|It is red.",
+      "Are there four yo-yos?|No, there are five yo-yos.",
+      "What color are the yo-yos?|They are green.",
+      "How many blocks are there?|There are ten blocks.",
+      "Are the blocks brown?|No, they are blue.",
+      "Is there one teddy bear?|No, there are two teddy bears.",
+      "What color are the teddy bears?|They are brown."
+    ], ["ball","blocks"]],
+    [2,4,["These are three bananas and two pears.","The pears are green.","Those are four guavas and two watermelons.","The guavas are yellow."], [
+      "What are these?|They are bananas and pears.",
+      "What are those?|They are guavas and watermelons.",
+      "How many bananas are there?|There are three bananas.",
+      "Are there three pears?|No, there are two pears.",
+      "What color are the pears?|They are green.",
+      "Are there four guavas?|Yes, there are.",
+      "How many watermelons are there?|There are two watermelons.",
+      "Are the guavas green?|No, they are yellow."
+    ], ["banana","pear","guava","watermelon"]],
+    [2,5,["These are two peaches and three kiwis.","The peaches are pink.","Those are five mangoes and four oranges.","The mangoes are yellow."], [
+      "What are these?|They are peaches and kiwis.",
+      "What are those?|They are mangoes and oranges.",
+      "Are there two kiwis?|No, there are three kiwis.",
+      "How many peaches are there?|There are two peaches.",
+      "What color are the peaches?|They are pink.",
+      "Are there five mangoes?|Yes, there are.",
+      "How many oranges are there?|There are four oranges.",
+      "Are the mangoes green?|No, they are yellow."
+    ], ["peach","kiwi","mango","orange"]],
+    [2,6,["Lumi and Ludi are students.","Lumi can sing but cannot dance.","Ludi can dance but cannot sing.","Their teacher can sing and dance."], [
+      "Are Lumi and Ludi teachers?|No, they are students.",
+      "Can Lumi sing?|Yes, she can.",
+      "Can Ludi sing?|No, he cannot.",
+      "What can Ludi do?|He can dance.",
+      "Can Lumi dance with Ludi?|No, she cannot.",
+      "What can their teacher do?|Their teacher can sing and dance.",
+      "Can the teacher and Lumi sing together?|Yes, they can.",
+      "Who can dance with Ludi?|The teacher can dance with Ludi."
+    ], ["dance","sing"]],
+    [2,7,["My red book is under the desk.","My blue pen is on the table.","Goody is behind the door.","His small ball is next to him."], [
+      "Where is my book?|It is under the desk.",
+      "What color is my book?|It is red.",
+      "Where is my pen?|It is on the table.",
+      "Is my pen red?|No, it is blue.",
+      "Where is Goody?|He is behind the door.",
+      "What is next to Goody?|His ball is next to him.",
+      "Is the ball big?|No, it is small.",
+      "Is the pen under the desk?|No, the book is under the desk."
+    ], []],
+    [2,8,["Lumi and Mia are in the kitchen.","They can see Dad in the garden.","Ludi is in the bedroom with Goody.","Their cat is under Ludi's bed."], [
+      "Where is Mia?|She is in the kitchen.",
+      "Who is with Mia?|Lumi is with Mia.",
+      "Where is Dad?|He is in the garden.",
+      "Can the girls see Dad?|Yes, they can.",
+      "Where is Ludi?|He is in the bedroom.",
+      "Who is with Ludi?|Goody is with Ludi.",
+      "Where is the cat?|It is under Ludi's bed.",
+      "Is Goody in the kitchen?|No, he is in the bedroom."
+    ], ["kitchen","bedroom"]],
+    [2,9,["Lumi: I like tigers, zebras, and bears.","Ludi: I like parrots and zebras.","Lumi: I don't like snakes or lions.","Ludi: I like snakes, but not goats."], [
+      "Lumi, do you like tigers?|Yes, I like tigers.",
+      "Ludi, what birds do you like?|I like parrots.",
+      "Do both children like zebras?|Yes, they do.",
+      "Lumi, do you like snakes?|No, I don't.",
+      "Ludi, do you like snakes or goats?|I like snakes.",
+      "Lumi, what animals don't you like?|I don't like snakes or lions.",
+      "Lumi, do you like bears?|Yes, I do.",
+      "Ludi, do you like goats?|No, I don't like goats."
+    ], ["tiger","zebra","parrot"]],
+    [3,6,["Lumi has long, dark hair.","Her sister Nova has short, dark hair.","Ludi has short, blond hair.","His hair is curly, but Nova's is straight.","Lumi wants curly hair like Ludi's."], [
+      "Who has long hair?|Lumi has long hair.",
+      "Do the sisters have dark hair?|Yes, they do.",
+      "Does Nova have long hair?|No, she has short hair.",
+      "What color is Ludi's hair?|It is blond.",
+      "Is Nova's hair curly or straight?|It is straight.",
+      "Who has curly hair?|Ludi has curly hair.",
+      "What hair does Lumi want?|She wants curly hair.",
+      "Who is Lumi's sister?|Nova is her sister."
+    ], ["long","short"]],
+    [3,8,["Today is Saturday.","Lumi likes to ride a bike with Nova.","Ludi likes to read a book with Dad.","Tomorrow is Sunday.","On Sundays they all watch TV at home."], [
+      "What day is today?|It is Saturday.",
+      "Who rides a bike with Lumi?|Nova rides with Lumi.",
+      "What does Ludi like to do?|He likes to read a book.",
+      "Who reads with Ludi?|Dad reads with Ludi.",
+      "What day is tomorrow?|Tomorrow is Sunday.",
+      "What do they do on Sundays?|They watch TV together.",
+      "Where do they watch TV?|They watch TV at home.",
+      "Does Lumi like to ride a bike?|Yes, she does."
+    ], ["ride a bike","read a book","watch TV"]],
+    [3,9,["It is sunny this Saturday.","Lumi and Nova go swimming.","Ludi goes fishing with Dad.","He does not like to go hiking.","On rainy days they all read at home."], [
+      "What day is it?|It is Saturday.",
+      "How is the weather today?|It is sunny.",
+      "What do the girls do today?|They go swimming.",
+      "Who goes swimming with Lumi?|Nova goes with Lumi.",
+      "What does Ludi do today?|He goes fishing.",
+      "Who goes with Ludi?|Dad goes with Ludi.",
+      "Does Ludi like to go hiking?|No, he doesn't.",
+      "What do they do on rainy days?|They read at home."
+    ], ["sunny","go swimming","go fishing"]]
+  ];
+  for(const [b,u,lines,rows,heroWords] of expandedReadings){
+    const r=window.UNIT_PACKS["book-"+b+"/unit-"+u].reading;
+    Object.assign(r,{lines,heroWords,questions:rows.map(row=>{const [q,a]=row.split("|");return {q,a};})});
+    r.pairedFruit = b===2 && [4,5].includes(u);
+  }
 })(window);
